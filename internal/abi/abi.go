@@ -18,9 +18,15 @@ var ErrMalformed = errors.New("malformed native data")
 
 // ioctl requests and sizes (LP64).
 const (
-	PCIOCGETCONF = 0xc030700a // _IOWR('p', 5, struct pci_conf_io)
-	SIOCGIFCAP   = 0xc020691f // _IOWR('i', 31, struct ifreq)
-	SIOCGIFMEDIA = 0xc0306938 // _IOWR('i', 56, struct ifmediareq)
+	PCIOCGETCONF = 0xc030700a // _IOWR('p', 10, struct pci_conf_io), FreeBSD 15+
+
+	// PCIOCGETCONF14 is the FreeBSD 14 request, whose struct pci_conf has
+	// no pd_numa_domain and is PCIConf14Size bytes. FreeBSD 15 kernels
+	// accept it under COMPAT_FREEBSD14.
+	PCIOCGETCONF14 = 0xc0307005 // _IOWR('p', 5, struct pci_conf_io)
+	PCIConf14Size  = 48
+	SIOCGIFCAP     = 0xc020691f // _IOWR('i', 31, struct ifreq)
+	SIOCGIFMEDIA   = 0xc0306938 // _IOWR('i', 56, struct ifmediareq)
 
 	PCIConfSize   = 128
 	PCIConfIOSize = 48
@@ -107,9 +113,11 @@ type PCIConf struct {
 	NUMADomain           int32
 }
 
-// DecodePCIConf decodes one struct pci_conf (128 bytes on LP64).
+// DecodePCIConf decodes one struct pci_conf: PCIConfSize bytes, or
+// PCIConf14Size for the FreeBSD 14 layout, which has no NUMA domain
+// (reported as -1).
 func DecodePCIConf(b []byte) (PCIConf, error) {
-	if len(b) != PCIConfSize {
+	if len(b) != PCIConfSize && len(b) != PCIConf14Size {
 		return PCIConf{}, fmt.Errorf("%w: pci_conf of %d bytes", ErrMalformed, len(b))
 	}
 	le := binary.NativeEndian
@@ -118,6 +126,10 @@ func DecodePCIConf(b []byte) (PCIConf, error) {
 		name = name[:i]
 	} else {
 		return PCIConf{}, fmt.Errorf("%w: pd_name not terminated", ErrMalformed)
+	}
+	numa := int32(-1)
+	if len(b) == PCIConfSize {
+		numa = int32(le.Uint32(b[48:]))
 	}
 	return PCIConf{
 		Domain:     le.Uint32(b[0:]),
@@ -135,7 +147,7 @@ func DecodePCIConf(b []byte) (PCIConf, error) {
 		Revision:   b[21],
 		Driver:     string(name),
 		Unit:       le.Uint64(b[40:]),
-		NUMADomain: int32(le.Uint32(b[48:])),
+		NUMADomain: numa,
 	}, nil
 }
 

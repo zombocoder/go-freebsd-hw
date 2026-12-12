@@ -18,15 +18,20 @@ func TestDecodePCIConf(t *testing.T) {
 	b[18], b[19], b[20], b[21] = 2, 0, 0, 0x31
 	copy(b[22:], "em")
 	le.PutUint64(b[40:], 3)
-	le.PutUint32(b[48:], 0xffffffff)
+	le.PutUint32(b[48:], 2)
 	c, err := DecodePCIConf(b)
 	if err != nil {
 		t.Fatal(err)
 	}
 	want := PCIConf{Domain: 1, Bus: 2, Slot: 31, Function: 6, SubVendor: 0x1734, SubDevice: 0x121f, Vendor: 0x8086, Device: 0x15b7,
-		Class: 2, Revision: 0x31, Driver: "em", Unit: 3, NUMADomain: -1}
+		Class: 2, Revision: 0x31, Driver: "em", Unit: 3, NUMADomain: 2}
 	if c != want {
 		t.Errorf("%+v", c)
+	}
+	c14, err := DecodePCIConf(b[:PCIConf14Size])
+	want.NUMADomain = -1
+	if err != nil || c14 != want {
+		t.Errorf("FreeBSD 14 layout: %+v %v", c14, err)
 	}
 	if _, err := DecodePCIConf(b[:100]); !errors.Is(err, ErrMalformed) {
 		t.Error(err)

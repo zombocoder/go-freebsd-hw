@@ -20,6 +20,8 @@ uses [Semantic Versioning](https://semver.org/).
   association, link, media and speed from `SIOCGIFMEDIA`, offloads from
   `SIOCGIFCAP`, queues), GEOM disks (serials opt-in), interrupts with
   affinity, crypto capability.
+- FreeBSD 14 `struct pci_conf` layout, used when the kernel refuses the
+  FreeBSD 15 request.
 - `QueueAdapter` with built-in iflib(4) and vtnet(4) adapters.
 - `ValidateRequirements`: unknown facts give `indeterminate`, never pass.
 - `Inventory.Redacted` for sharing; deterministic, versioned JSON.

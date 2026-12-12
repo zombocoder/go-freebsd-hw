@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 
 	"github.com/zombocoder/go-freebsd-hw/internal/abi"
@@ -61,6 +62,17 @@ func TestHeaderLayout(t *testing.T) {
 	}
 	// Extended subtypes are stored split; compare the decoded subtype.
 	ext := map[string]int64{"IFM_25G_SR": 55, "IFM_100G_DR": 97}
+	// FreeBSD 14 headers carry the older struct pci_conf and request.
+	hdr, err := os.ReadFile("/usr/include/sys/pciio.h")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !bytes.Contains(hdr, []byte("pd_numa_domain")) {
+		t.Log("FreeBSD 14 pci_conf layout")
+		want["PCIOCGETCONF"] = abi.PCIOCGETCONF14
+		want["sizeof(struct pci_conf)"] = abi.PCIConf14Size
+		delete(want, "offsetof(struct pci_conf, pd_numa_domain)")
+	}
 	for name, w := range offs {
 		want[fmt.Sprintf("offsetof(struct pci_conf_io, %s)", name)] = int64(w)
 	}
@@ -122,5 +134,36 @@ int main(void) {
 	}
 	if seen != len(want) {
 		t.Errorf("probe printed %d of %d values", seen, len(want))
+	}
+}
+
+// TestPCIConfsBothLayouts reads /dev/pci with each request the kernel
+// accepts and checks they agree.
+func TestPCIConfsBothLayouts(t *testing.T) {
+	fd, err := syscall.Open("/dev/pci", syscall.O_RDONLY|syscall.O_CLOEXEC, 0)
+	if err != nil {
+		t.Skip(err)
+	}
+	defer syscall.Close(fd)
+	cur, err := PCIConfs(4096, 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	old, err := pciConfs(fd, abi.PCIOCGETCONF14, abi.PCIConf14Size, 4096, 3)
+	if err == syscall.EPERM {
+		t.Skip("kernel without COMPAT_FREEBSD14")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(old) != len(cur) || len(cur) == 0 {
+		t.Fatalf("%d vs %d devices", len(old), len(cur))
+	}
+	for i := range cur {
+		c := cur[i]
+		c.NUMADomain = old[i].NUMADomain
+		if c != old[i] {
+			t.Errorf("%+v vs %+v", cur[i], old[i])
+		}
 	}
 }

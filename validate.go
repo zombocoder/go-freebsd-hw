@@ -154,8 +154,14 @@ func ValidateRequirements(inv Inventory, req Requirements) Validation {
 		}
 	}
 	if (req.MinDisks > 0 || req.MinDiskBytes > 0) && need(DomainStorage, "disks") {
-		if len(inv.Storage) < req.MinDisks {
-			add("disks", "storage", Fail, "%d disks, need %d", len(inv.Storage), req.MinDisks)
+		disks := 0
+		for _, d := range inv.Storage {
+			if d.MediaSize > 0 { // not an empty removable drive
+				disks++
+			}
+		}
+		if disks < req.MinDisks {
+			add("disks", "storage", Fail, "%d disks with media, need %d", disks, req.MinDisks)
 		}
 		if req.MinDiskBytes > 0 {
 			var largest uint64

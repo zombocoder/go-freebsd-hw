@@ -61,8 +61,18 @@ func PCIConfs(maxDevices, maxRestarts int) ([]abi.PCIConf, error) {
 	}
 	defer syscall.Close(fd)
 
+	// FreeBSD 15 first; a FreeBSD 14 kernel does not know that request
+	// and, for a read-only descriptor, refuses it with EPERM.
+	out, err := pciConfs(fd, abi.PCIOCGETCONF, abi.PCIConfSize, maxDevices, maxRestarts)
+	if err == syscall.EPERM || err == syscall.ENOTTY || err == syscall.EINVAL {
+		out, err = pciConfs(fd, abi.PCIOCGETCONF14, abi.PCIConf14Size, maxDevices, maxRestarts)
+	}
+	return out, err
+}
+
+func pciConfs(fd int, req uintptr, size, maxDevices, maxRestarts int) ([]abi.PCIConf, error) {
 	const page = 64
-	buf := make([]byte, page*abi.PCIConfSize)
+	buf := make([]byte, page*size)
 restart:
 	for attempt := 0; ; attempt++ {
 		var out []abi.PCIConf
@@ -70,7 +80,7 @@ restart:
 		for {
 			var p runtime.Pinner
 			p.Pin(&buf[0])
-			err := ioctl(fd, abi.PCIOCGETCONF, unsafe.Pointer(&io))
+			err := ioctl(fd, req, unsafe.Pointer(&io))
 			p.Unpin()
 			if err != nil {
 				return nil, err
@@ -88,7 +98,7 @@ restart:
 				return nil, abi.ErrMalformed
 			}
 			for i := 0; i < int(io.NumMatches); i++ {
-				c, err := abi.DecodePCIConf(buf[i*abi.PCIConfSize : (i+1)*abi.PCIConfSize])
+				c, err := abi.DecodePCIConf(buf[i*size : (i+1)*size])
 				if err != nil {
 					return nil, err
 				}

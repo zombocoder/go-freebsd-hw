@@ -14,6 +14,10 @@ ioctl number, size and offset with the installed headers.
 
 - `struct pci_conf` is 128 bytes and `struct pci_conf_io` 48 on LP64;
   the ABI gate checks both and every offset used.
+- FreeBSD 15 added `pd_numa_domain` to `struct pci_conf` and a new
+  `PCIOCGETCONF` (`'p', 10`). On FreeBSD 14 the library falls back to the
+  old request (`'p', 5`, 48-byte entries) and reports PCI NUMA domains as
+  unavailable; the ABI gate picks the expected layout from the headers.
 - `cpuset_t` is 1024 bits (`CPU_SETSIZE`); `cpuset_getaffinity` is
   system call 487.
 - Ethernet media subtypes above 31 use the `IFM_ETH_XTYPE` bits; the
