@@ -22,6 +22,7 @@ uses [Semantic Versioning](https://semver.org/).
   affinity, crypto capability.
 - FreeBSD 14 `struct pci_conf` layout, used when the kernel refuses the
   FreeBSD 15 request.
+- PCI association through bus ancestors (vtnet on virtio_pci).
 - `QueueAdapter` with built-in iflib(4) and vtnet(4) adapters.
 - `ValidateRequirements`: unknown facts give `indeterminate`, never pass.
 - `Inventory.Redacted` for sharing; deterministic, versioned JSON.

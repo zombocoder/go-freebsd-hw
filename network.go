@@ -90,14 +90,19 @@ func (c *collector) network() error {
 		n.Kind = classify(ifc, data, haveData, devNode != "")
 		if n.Kind == KindDevice {
 			n.Paravirtual = known(paravirtualDrivers[n.Driver], "driver "+n.Driver)
-			if loc, err := c.str(devNode + ".%location"); err == nil {
-				if dom, bus, slot, fn, ok := abi.ParseDBSF(abi.ParseKV(loc)["dbsf"]); ok {
-					n.PCIAddress = pciAddress(dom, bus, slot, fn)
-				}
+			pciNode := c.pciAncestor(devNode)
+			if pciNode != "" {
+				loc, _ := c.str(pciNode + ".%location")
+				dom, bus, slot, fn, _ := abi.ParseDBSF(abi.ParseKV(loc)["dbsf"])
+				n.PCIAddress = pciAddress(dom, bus, slot, fn)
 			}
-			switch v, err := c.anyInt(devNode + ".%domain"); {
+			domNode := devNode
+			if pciNode != "" {
+				domNode = pciNode
+			}
+			switch v, err := c.anyInt(domNode + ".%domain"); {
 			case err == nil:
-				n.NUMADomain = known(int(v), devNode+".%domain")
+				n.NUMADomain = known(int(v), domNode+".%domain")
 			case single:
 				n.NUMADomain = known(0, "single NUMA domain")
 			}
@@ -122,6 +127,29 @@ func (c *collector) network() error {
 	}
 	sort.Slice(c.inv.Network, func(i, j int) bool { return c.inv.Network[i].Name < c.inv.Network[j].Name })
 	return nil
+}
+
+// pciAncestor returns the dev.<driver>.<unit> node of the device itself
+// or of the nearest ancestor that sits on a PCI bus (its %location has a
+// dbsf), or "". A vtnet(4) NIC, for example, hangs off virtio_pci(4).
+func (c *collector) pciAncestor(node string) string {
+	for depth := 0; depth < 4 && node != ""; depth++ {
+		if loc, err := c.str(node + ".%location"); err == nil {
+			if _, _, _, _, ok := abi.ParseDBSF(abi.ParseKV(loc)["dbsf"]); ok {
+				return node
+			}
+		}
+		parent, err := c.str(node + ".%parent")
+		if err != nil || strings.HasPrefix(parent, "pci") && !strings.HasPrefix(parent, "pcib") {
+			return "" // reached the bus without finding a PCI function
+		}
+		drv, unit, ok := splitDriver(parent)
+		if !ok {
+			return ""
+		}
+		node = fmt.Sprintf("dev.%s.%d", drv, unit)
+	}
+	return ""
 }
 
 func classify(ifc net.Interface, d abi.IfData, haveData, hasDevice bool) NICKind {

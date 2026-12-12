@@ -296,6 +296,42 @@ func TestDomainFailureIsIsolated(t *testing.T) {
 	}
 }
 
+func TestVirtioNICFindsPCIAncestor(t *testing.T) {
+	h, tr, fp := world(t)
+	mac, _ := net.ParseMAC("58:9c:fc:00:00:01")
+	fp.ifs = append(fp.ifs, net.Interface{Index: 4, Name: "vtnet0", MTU: 1500, HardwareAddr: mac, Flags: net.FlagUp | net.FlagRunning})
+	fp.media["vtnet0"] = abi.Media{Current: abi.IFMEther | abi.IFMAuto, Status: abi.IFMAValid | abi.IFMActive, Active: abi.IFMEther | 26}
+	ifd := "net.link.generic.ifdata.i4"
+	tr.AddRaw(ifd+".general", sysctl.KindOpaque, rd, ifmib("vtnet0", abi.IFTEther, abi.LinkStateUp, 1500, 10_000_000_000))
+	tr.AddRaw(ifd+".unused", sysctl.KindOpaque, rd, nil)
+	tr.AddRaw(ifd+".drivername", sysctl.KindString, rd, []byte("vtnet0\x00"))
+	tr.AddString("dev.vtnet.0.%parent", "virtio_pci0", rd)
+	tr.AddString("dev.vtnet.0.%location", "", rd)
+	tr.AddInt("dev.vtnet.0.act_vq_pairs", sysctl.KindInt, 4, rd)
+	tr.AddString("dev.virtio_pci.0.%parent", "pci0", rd)
+	tr.AddString("dev.virtio_pci.0.%location", "slot=3 function=0 dbsf=pci0:0:3:0", rd)
+
+	nics, err := h.Network(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var vt NIC
+	for _, n := range nics {
+		if n.Name == "vtnet0" {
+			vt = n
+		}
+	}
+	if vt.PCIAddress != "pci0:0:3:0" || vt.StableID != "pci:pci0:0:3:0" || vt.Parent != "virtio_pci0" {
+		t.Errorf("vtnet0 %+v", vt)
+	}
+	if pv, _ := vt.Paravirtual.Get(); !pv || !strings.Contains(vt.SpeedMbps.Source, "nominal") {
+		t.Errorf("paravirtual %+v speed %+v", vt.Paravirtual, vt.SpeedMbps)
+	}
+	if rx, _ := vt.Queues.RX.Get(); rx != 4 || vt.Queues.Adapter != "vtnet" {
+		t.Errorf("queues %+v", vt.Queues)
+	}
+}
+
 func TestPCIFallsBackToDeviceTree(t *testing.T) {
 	h, _, fp := world(t)
 	fp.pci, fp.pciErr = nil, syscall.EACCES

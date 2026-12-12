@@ -162,6 +162,9 @@ func TestNativeNetworkMatchesIfconfig(t *testing.T) {
 			if media, ok := n.Media.Get(); ok && media != "none" && !strings.Contains(out, "("+media) {
 				t.Errorf("%s media %q not in ifconfig output", n.Name, media)
 			}
+			if n.Parent != "" && strings.HasPrefix(n.Parent, "virtio_pci") && n.PCIAddress == "" {
+				t.Errorf("%s on %s has no PCI address", n.Name, n.Parent)
+			}
 			if n.Driver == "" || n.StableID == "" {
 				t.Errorf("%s: %+v", n.Name, n)
 			}
