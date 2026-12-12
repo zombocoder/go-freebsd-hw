@@ -6,6 +6,10 @@ uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-12
+
+First release.
+
 ### Added
 
 - Read-only, unprivileged, pure-Go hardware discovery: no cgo, no
@@ -30,3 +34,6 @@ uses [Semantic Versioning](https://semver.org/).
 - ABI gate comparing every ioctl number, size and offset with the
   headers; native tests against `pciconf`, `ifconfig`, `cpuset`,
   `vmstat` and `kern.disks`.
+
+[Unreleased]: https://github.com/zombocoder/go-freebsd-hw/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/zombocoder/go-freebsd-hw/releases/tag/v0.1.0

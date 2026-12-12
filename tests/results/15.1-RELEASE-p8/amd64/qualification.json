@@ -1,6 +1,6 @@
 {
   "library": "github.com/zombocoder/go-freebsd-hw",
-  "library_version": "unreleased",
+  "library_version": "v0.1.0",
   "date": "2026-12-12",
   "freebsd": {
     "kernel": "15.1-RELEASE-p8",
