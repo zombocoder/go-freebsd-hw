@@ -1,0 +1,53 @@
+{
+  "library": "github.com/zombocoder/go-freebsd-hw",
+  "library_version": "unreleased",
+  "date": "2026-12-12",
+  "freebsd": {
+    "kernel": "15.1-RELEASE-p8",
+    "userland": "15.1-RELEASE-p8",
+    "arch": "amd64",
+    "kernel_config": "custom, derived from GENERIC (VNET, PF)"
+  },
+  "machine": {
+    "kind": "bare metal, BIOS boot",
+    "cpu": "Intel Core i7-6700 (4 cores, 8 threads, 1 NUMA domain)",
+    "nic": "Intel I219-LM (em, iflib), plus lo, bridge, tap, wg",
+    "disks": "2 SATA SSD (ada)"
+  },
+  "toolchain": {
+    "go": "go1.26.11 freebsd/amd64",
+    "cc": "FreeBSD clang version 19.1.7",
+    "cgo": false
+  },
+  "headers": {
+    "sys/pciio.h": "72adc38cc31a0340381420a85122952b032e44e25d6418ddbffea598c1d361af",
+    "net/if.h": "a3581df3e2fc5d9ae9b1f4f5b1479b158e5ffdb6f66c1573ef7d90352381cf97",
+    "net/if_media.h": "f3a0203f9285d6e4ea892ea0412910bb0dd675084023f9dd1afaab117615bdd0",
+    "net/if_mib.h": "118231b59abb1898990906fd9128faa7b226611cac88e8b7a5c441e6bdb22b43",
+    "sys/cpuset.h": "13e8fc379eab7ef0fd4ccd5353d6358b50a87ed070b188cf69c5fea71612492b"
+  },
+  "abi_gate": {
+    "test": "internal/native TestHeaderLayout",
+    "result": "pass",
+    "checked": "ioctl numbers, sizes and offsets of pci_conf, pci_conf_io, ifreq, ifmediareq, ifmibdata, if_data, cpuset_t; PCI_GETCONF_*, CPU_*, IFMIB_*, LINK_STATE_*, IFT_*, IFM_* (incl. split extended subtypes), IFCAP_B_* names"
+  },
+  "native_read_only": {
+    "result": "pass",
+    "privileges": "ordinary user and root",
+    "tests": [
+      "TestNativeSystemCPUMemory: release, userland, ncpu, physmem; usable CPUs equal cpuset -g, also under cpuset -l 0,1 (restricted-cpuset warning)",
+      "TestNativePCIMatchesPciconf: 10 functions, address, driver/unit, class, vendor, device equal pciconf -l",
+      "TestNativeNetworkMatchesIfconfig: interfaces equal ifconfig -l; supported/enabled offloads equal ifconfig -m; media appears in ifconfig",
+      "TestNativeDisksMatchKernDisks",
+      "TestNativeInterruptsMatchVmstat",
+      "TestNativeSpeedAndNoLeaks: no descriptor leak over 10 discoveries"
+    ]
+  },
+  "benchmark": {
+    "Discover": "12 ms per full discovery"
+  },
+  "findings": [
+    "tap(4) reports active media 1000baseT; the speed is marked nominal for non-hardware NICs.",
+    "kern.geom.confxml DISK providers carry no candelete key on 15.1, so discard support is not reported."
+  ]
+}
